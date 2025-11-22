@@ -1,0 +1,31 @@
+{
+  "name": "elevenlabs-agents-mcp",
+  "version": "1.0.0",
+  "description": "MCP server for ElevenLabs Agents API integration",
+  "main": "index.js",
+  "type": "module",
+  "scripts": {
+    "dev": "vercel dev",
+    "test": "tsx test/test-mcp.ts",
+    "deploy": "vercel --prod"
+  },
+  "keywords": [
+    "mcp",
+    "elevenlabs",
+    "agents",
+    "vercel"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.22.0",
+    "axios": "^1.13.2",
+    "dotenv": "^17.2.3"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.1",
+    "@vercel/node": "^5.5.9",
+    "tsx": "^4.20.6",
+    "typescript": "^5.9.3"
+  }
+}

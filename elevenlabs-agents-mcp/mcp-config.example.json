@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "elevenlabs-agents": {
+      "url": "https://your-elevenlabs-mcp.vercel.app/mcp",
+      "transport": "http",
+      "description": "ElevenLabs Agents integration for voice conversations",
+      "headers": {
+        "Content-Type": "application/json"
+      }
+    }
+  }
+}
