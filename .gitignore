@@ -1,3 +1,21 @@
 .vercel
 .kiro
 .claude
+
+# Dependencies
+elevenlabs-agents-mcp/node_modules/
+
+# Environment files
+elevenlabs-agents-mcp/.env
+elevenlabs-agents-mcp/.env.local
+elevenlabs-agents-mcp/.env*.local
+
+# Build output
+elevenlabs-agents-mcp/dist/
+
+# Logs
+elevenlabs-agents-mcp/*.log
+elevenlabs-agents-mcp/npm-debug.log*
+
+# OS files
+.DS_Store

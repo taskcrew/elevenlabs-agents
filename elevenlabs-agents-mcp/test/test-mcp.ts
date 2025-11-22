@@ -121,30 +121,12 @@ async function runTests() {
       await client.callTool('get_agent', { agent_id: firstAgent.agent_id });
     }
 
-    // Test 5: Initiate a call (optional - requires a valid agent)
-    if (agents.length > 0) {
-      console.log('\n=== Test 5: Initiate Agent Call (Async) ===');
-      console.log('⚠️  This will start a real conversation with the agent');
+    // Test 5: List phone numbers
+    console.log('\n=== Test 5: List Phone Numbers ===');
+    await client.callTool('list_phone_numbers');
 
-      // Uncomment to test (this will use your ElevenLabs credits)
-      /*
-      const callResult = await client.callTool('initiate_agent_call', {
-        agent_id: agents[0].agent_id,
-        initial_message: 'Hello, this is a test message.',
-        wait_for_completion: false
-      });
-
-      // Parse job ID from response
-      const callContent = JSON.parse(callResult.content[0].text);
-      const jobId = callContent.job_id;
-      console.log(`Job ID: ${jobId}`);
-
-      // Test 6: Check call status
-      console.log('\n=== Test 6: Check Call Status ===');
-      await new Promise(resolve => setTimeout(resolve, 5000)); // Wait 5 seconds
-      await client.callTool('check_call_status', { job_id: jobId });
-      */
-    }
+    console.log('\n⚠️  Skipping actual agent call and outbound call tests to avoid using credits');
+    console.log('To test these features, uncomment the code in test/test-mcp.ts')
 
     console.log('\n✅ All tests completed successfully!');
   } catch (error) {

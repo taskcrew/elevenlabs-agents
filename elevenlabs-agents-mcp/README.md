@@ -92,7 +92,7 @@ Start a conversation with an ElevenLabs agent and wait for completion.
 
 **Returns**: Complete conversation transcript or error if timeout
 
-**Note**: Conversations must complete within 50 seconds due to Vercel's timeout limits.
+**Note**: Default timeout is 50 seconds for reliability, but can be configured up to 300 seconds (5 minutes) to match Vercel's serverless function limit.
 
 ## Usage with Claude Agent SDK
 
@@ -163,7 +163,7 @@ Then make requests to `http://localhost:3000/api/mcp`
 If conversations consistently timeout:
 1. Verify your ElevenLabs API key is valid
 2. Check that the agent exists and is configured correctly
-3. Consider that conversations must complete within ~50 seconds
+3. Default timeout is 50 seconds but can be increased up to 300 seconds via the timeout parameter
 4. Check Vercel function logs for errors
 
 ### API Key Issues
@@ -186,12 +186,12 @@ All operations are synchronous and complete within a single request.
 
 ## Limitations
 
-- Conversations must complete within 50 seconds
+- Conversations default to 50-second timeout but can be configured up to 300 seconds
+- All operations must complete within Vercel's 300-second (5 minute) serverless timeout
 - No background job processing
 - No persistent state storage
-- Limited to Vercel's free tier timeout (60 seconds)
 
-If you need longer conversations, consider upgrading to Vercel Pro or implementing a job queue system.
+For conversations longer than 5 minutes, consider using the outbound calling feature with status polling.
 
 ## Contributing
 

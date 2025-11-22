@@ -376,7 +376,8 @@ export class ToolHandlers {
     try {
       const status = await this.client.getConversationStatus(params.conversation_id);
 
-      if (status.status !== 'completed') {
+      // ElevenLabs API returns 'done' or 'completed' for finished calls
+      if (status.status !== 'completed' && status.status !== 'done') {
         return {
           content: [
             {

@@ -28,7 +28,7 @@ export interface ConversationConfig {
 export interface ConversationResponse {
   conversation_id: string;
   agent_id: string;
-  status: 'pending' | 'processing' | 'completed' | 'failed';
+  status: 'pending' | 'processing' | 'completed' | 'done' | 'failed' | 'in-progress' | 'initiated';
   created_at: string;
   updated_at?: string;
   webhook_url?: string;
@@ -37,7 +37,7 @@ export interface ConversationResponse {
 export interface ConversationStatus {
   conversation_id: string;
   agent_id: string;
-  status: 'pending' | 'processing' | 'completed' | 'failed';
+  status: 'pending' | 'processing' | 'completed' | 'done' | 'failed' | 'in-progress' | 'initiated';
   transcript?: ConversationTranscript;
   duration_seconds?: number;
   created_at: string;

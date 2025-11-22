@@ -4,9 +4,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-This is an ElevenLabs Agents MCP (Model Context Protocol) server that integrates with the ElevenLabs Agents API. It's designed to run as a serverless function on Vercel, allowing AI assistants to interact with ElevenLabs voice agents through three main operations: listing agents, getting agent details, and initiating voice conversations.
+This is an ElevenLabs Agents MCP (Model Context Protocol) server that integrates with the ElevenLabs Agents API. It's designed to run as a serverless function on Vercel, allowing AI assistants to interact with ElevenLabs voice agents through conversations and outbound phone calls.
 
-**Key constraint**: Conversations must complete within 50 seconds due to Vercel's 60-second serverless timeout limit.
+**Key constraint**: Operations are limited by Vercel's 300-second (5 minute) serverless timeout. Conversations default to 50-second timeout but can be configured up to 300 seconds.
 
 ## Development Commands
 
@@ -60,10 +60,14 @@ ELEVENLABS_API_KEY=your_elevenlabs_api_key_here
 
 2. **MCP Layer** (`lib/mcp/`)
    - `server.ts`: MCP server implementation for stdio transport (local testing)
-   - `tools.ts`: Tool definitions and handlers for three MCP tools:
+   - `tools.ts`: Tool definitions and handlers for seven MCP tools:
      - `list_agents`: Returns all agents in the account
      - `get_agent`: Returns details for a specific agent
      - `initiate_agent_call`: Starts conversation and waits for completion
+     - `list_phone_numbers`: Lists available phone numbers for outbound calls
+     - `initiate_outbound_call`: Initiates a phone call to any number using an agent
+     - `get_call_status`: Gets current status of a conversation/call
+     - `get_call_transcript`: Retrieves full transcript of completed call
    - Each tool returns content in MCP format: `{ content: [{ type: 'text', text: '...' }] }`
 
 3. **ElevenLabs Client Layer** (`lib/elevenlabs/`)
@@ -81,8 +85,9 @@ ELEVENLABS_API_KEY=your_elevenlabs_api_key_here
 
 **Polling Strategy:**
 - Starts at 2-second intervals
-- Exponential backoff up to 10 seconds max
-- Default timeout: 50 seconds (configurable)
+- Exponential backoff (1.5x multiplier) up to 10 seconds max
+- Default timeout: 300 seconds for `waitForConversation` (configurable)
+- `initiate_agent_call` tool defaults to 50 seconds for Vercel compatibility
 - Continues polling even on transient errors
 
 **Error Handling:**
@@ -98,7 +103,7 @@ ELEVENLABS_API_KEY=your_elevenlabs_api_key_here
 ## Important Implementation Details
 
 ### Vercel Configuration (`vercel.json`)
-- `maxDuration: 60` - Maximum function execution time
+- `maxDuration: 300` - Maximum function execution time (5 minutes)
 - Rewrite `/mcp` → `/api/mcp` for cleaner URLs
 
 ### TypeScript Configuration
@@ -116,8 +121,16 @@ Retries on status codes: 429, 500, 502, 503, 504
 ### Conversation Polling
 The `waitForConversation` method polls until:
 - Status becomes `completed` or `failed`
-- Timeout is reached (default 50s, max 300s)
+- Timeout is reached (default 300s, configurable)
 - Returns full transcript and duration on success
+
+### Outbound Calling
+The `initiateOutboundCall` method:
+- Requires at least one phone number configured in ElevenLabs account
+- Auto-selects first available phone number if not specified
+- Returns `conversation_id` for tracking call status
+- Uses Twilio integration via ElevenLabs API endpoint `/convai/twilio/outbound-call`
+- Phone numbers must be in E.164 format (e.g., +15551234567)
 
 ## Common Workflows
 
@@ -140,10 +153,21 @@ The `waitForConversation` method polls until:
 - Check ElevenLabs API key validity in environment variables
 - Verify agent exists and is properly configured in ElevenLabs dashboard
 - Review Vercel function logs for errors
-- Consider that 50-second timeout is hard limit on free tier
-- For longer conversations, need Vercel Pro or async job processing
+- Default `initiate_agent_call` timeout is 50s for reliability
+- Can configure timeout up to 300s but may hit Vercel limits
+- For very long conversations, consider using `initiate_outbound_call` + `get_call_transcript` pattern
+
+### Testing Outbound Calls
+
+1. Ensure you have at least one phone number in your ElevenLabs account
+2. Use `list_phone_numbers` to verify available numbers
+3. Test with `initiate_outbound_call` providing `agent_id` and `to_number`
+4. Poll with `get_call_status` to monitor progress
+5. Retrieve results with `get_call_transcript` when status is `completed`
 
 ## Project Structure
+
+**Note**: The actual codebase is located in the `elevenlabs-agents-mcp/` subdirectory. All commands should be run from that directory.
 
 ```
 elevenlabs-agents-mcp/

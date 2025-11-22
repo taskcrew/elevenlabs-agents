@@ -4,16 +4,7 @@
  */
 
 import { VercelRequest, VercelResponse } from '@vercel/node';
-import { Server } from '@modelcontextprotocol/sdk/server/index.js';
-import {
-  CallToolRequestSchema,
-  ListToolsRequestSchema,
-  ErrorCode,
-  McpError,
-  Request as MCPRequest,
-  RequestId,
-  JSONRPCRequest
-} from '@modelcontextprotocol/sdk/types.js';
+import { JSONRPCRequest } from '@modelcontextprotocol/sdk/types.js';
 import { TOOLS, ToolHandlers } from '../lib/mcp/tools.js';
 
 // Initialize tool handlers with API key
