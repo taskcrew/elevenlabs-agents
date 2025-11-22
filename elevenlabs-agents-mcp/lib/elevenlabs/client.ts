@@ -168,7 +168,7 @@ export class ElevenLabsClient {
           onProgress(status.status);
         }
 
-        if (status.status === 'completed' || status.status === 'failed') {
+        if (status.status === 'done' || status.status === 'failed') {
           return status;
         }
 
