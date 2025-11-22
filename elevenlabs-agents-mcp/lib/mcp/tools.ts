@@ -106,7 +106,7 @@ export const TOOLS: Tool[] = [
   },
   {
     name: 'get_call_transcript',
-    description: 'Get the full transcript and details of a completed call',
+    description: 'Get the full transcript and details of a call. Works for completed calls, failed calls, and no-answer scenarios',
     inputSchema: {
       type: 'object',
       properties: {
@@ -340,6 +340,21 @@ export class ToolHandlers {
   async getCallStatus(params: { conversation_id: string }) {
     try {
       const status = await this.client.getConversationStatus(params.conversation_id);
+
+      // Determine call outcome
+      const metadata = status.metadata as any;
+      let callOutcome = 'in_progress';
+
+      if (status.status === 'done' || status.status === 'completed') {
+        callOutcome = 'completed';
+      } else if (status.status === 'failed') {
+        callOutcome = 'failed';
+      } else if (status.status === 'initiated' && metadata?.accepted_time_unix_secs === null) {
+        callOutcome = 'no_answer';
+      } else if (status.status === 'in-progress' || status.status === 'processing') {
+        callOutcome = 'in_progress';
+      }
+
       return {
         content: [
           {
@@ -347,6 +362,7 @@ export class ToolHandlers {
             text: JSON.stringify({
               conversation_id: status.conversation_id,
               status: status.status,
+              call_outcome: callOutcome,
               duration_seconds: status.duration_seconds,
               created_at: status.created_at,
               updated_at: status.updated_at,
@@ -376,32 +392,55 @@ export class ToolHandlers {
     try {
       const status = await this.client.getConversationStatus(params.conversation_id);
 
-      // ElevenLabs API returns 'done' or 'completed' for finished calls
-      if (status.status !== 'completed' && status.status !== 'done') {
+      // Check if this is a completed or failed call
+      const isCompleted = status.status === 'done' || status.status === 'completed';
+      const isFailed = status.status === 'failed';
+
+      // Check if this is a "no answer" scenario (initiated but never answered)
+      const metadata = status.metadata as any;
+      const isNoAnswer = status.status === 'initiated' &&
+                        metadata?.accepted_time_unix_secs === null;
+
+      // For completed, failed, or no-answer calls, return available data
+      if (isCompleted || isFailed || isNoAnswer) {
+        const response: any = {
+          conversation_id: status.conversation_id,
+          status: status.status,
+          duration_seconds: status.duration_seconds,
+          transcript: status.transcript,
+          metadata: status.metadata
+        };
+
+        // Add specific messages for different scenarios
+        if (isNoAnswer) {
+          response.call_outcome = 'no_answer';
+          response.message = 'Call was initiated but not answered';
+        } else if (isFailed) {
+          response.call_outcome = 'failed';
+          response.error = status.error;
+        } else {
+          response.call_outcome = 'completed';
+        }
+
         return {
           content: [
             {
               type: 'text',
-              text: JSON.stringify({
-                message: `Call is not yet completed. Current status: ${status.status}`,
-                conversation_id: status.conversation_id,
-                status: status.status
-              }, null, 2)
+              text: JSON.stringify(response, null, 2)
             }
           ]
         };
       }
 
+      // Call is still in progress
       return {
         content: [
           {
             type: 'text',
             text: JSON.stringify({
+              message: `Call is still in progress. Current status: ${status.status}`,
               conversation_id: status.conversation_id,
-              status: status.status,
-              duration_seconds: status.duration_seconds,
-              transcript: status.transcript,
-              metadata: status.metadata
+              status: status.status
             }, null, 2)
           }
         ]
