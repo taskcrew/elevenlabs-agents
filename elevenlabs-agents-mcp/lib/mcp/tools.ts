@@ -4,6 +4,15 @@
 
 import { Tool } from '@modelcontextprotocol/sdk/types.js';
 import { ElevenLabsClient } from '../elevenlabs/client.js';
+import { isConversationCompleted, isConversationFailed, isNoAnswerScenario } from '../elevenlabs/types.js';
+import { DEFAULT_TOOL_TIMEOUT_MS } from '../elevenlabs/constants.js';
+import {
+  validateAgentCallParams,
+  validateOutboundCallParams,
+  validateConversationId,
+  validateAgentId,
+  ValidationError
+} from './validation.js';
 
 // Tool schemas
 export const TOOLS: Tool[] = [
@@ -162,6 +171,8 @@ export class ToolHandlers {
    */
   async getAgent(params: { agent_id: string }) {
     try {
+      validateAgentId(params.agent_id);
+
       const agent = await this.client.getAgent(params.agent_id);
       return {
         content: [
@@ -194,7 +205,9 @@ export class ToolHandlers {
     timeout?: number;
   }) {
     try {
-      const timeout = params.timeout || 50000; // Default 50 seconds
+      validateAgentCallParams(params);
+
+      const timeout = params.timeout || DEFAULT_TOOL_TIMEOUT_MS;
 
       // Initiate conversation
       const conversation = await this.client.initiateConversation({
@@ -214,7 +227,7 @@ export class ToolHandlers {
         }
       );
 
-      if (result.status === 'completed') {
+      if (isConversationCompleted(result.status)) {
         return {
           content: [
             {
@@ -228,7 +241,7 @@ export class ToolHandlers {
             }
           ]
         };
-      } else if (result.status === 'failed') {
+      } else if (isConversationFailed(result.status)) {
         throw new Error(result.error || 'Conversation failed');
       } else {
         throw new Error('Conversation did not complete in time');
@@ -282,6 +295,8 @@ export class ToolHandlers {
     agent_phone_number_id?: string;
   }) {
     try {
+      validateOutboundCallParams(params);
+
       // If no phone number ID provided, get the first available one
       let phoneNumberId = params.agent_phone_number_id;
 
@@ -291,6 +306,7 @@ export class ToolHandlers {
           throw new Error('No phone numbers available. Please add a phone number in your ElevenLabs account.');
         }
         phoneNumberId = phoneNumbers[0].phone_number_id;
+        console.log(`Auto-selected phone number: ${phoneNumbers[0].number} (ID: ${phoneNumberId})`);
       }
 
       const response = await this.client.initiateOutboundCall({
@@ -339,20 +355,19 @@ export class ToolHandlers {
    */
   async getCallStatus(params: { conversation_id: string }) {
     try {
+      validateConversationId(params.conversation_id);
+
       const status = await this.client.getConversationStatus(params.conversation_id);
 
-      // Determine call outcome
-      const metadata = status.metadata as any;
+      // Determine call outcome using centralized helpers
       let callOutcome = 'in_progress';
 
-      if (status.status === 'done' || status.status === 'completed') {
+      if (isConversationCompleted(status.status)) {
         callOutcome = 'completed';
-      } else if (status.status === 'failed') {
+      } else if (isConversationFailed(status.status)) {
         callOutcome = 'failed';
-      } else if (status.status === 'initiated' && metadata?.accepted_time_unix_secs === null) {
+      } else if (isNoAnswerScenario(status)) {
         callOutcome = 'no_answer';
-      } else if (status.status === 'in-progress' || status.status === 'processing') {
-        callOutcome = 'in_progress';
       }
 
       return {
@@ -390,20 +405,29 @@ export class ToolHandlers {
    */
   async getCallTranscript(params: { conversation_id: string }) {
     try {
+      validateConversationId(params.conversation_id);
+
       const status = await this.client.getConversationStatus(params.conversation_id);
 
-      // Check if this is a completed or failed call
-      const isCompleted = status.status === 'done' || status.status === 'completed';
-      const isFailed = status.status === 'failed';
-
-      // Check if this is a "no answer" scenario (initiated but never answered)
-      const metadata = status.metadata as any;
-      const isNoAnswer = status.status === 'initiated' &&
-                        metadata?.accepted_time_unix_secs === null;
+      // Check if this is a completed, failed, or no-answer call using centralized helpers
+      const isCompleted = isConversationCompleted(status.status);
+      const isFailed = isConversationFailed(status.status);
+      const isNoAnswer = isNoAnswerScenario(status);
 
       // For completed, failed, or no-answer calls, return available data
       if (isCompleted || isFailed || isNoAnswer) {
-        const response: any = {
+        interface CallTranscriptResponse {
+          conversation_id: string;
+          status: string;
+          duration_seconds?: number;
+          transcript?: any;
+          metadata?: Record<string, any>;
+          call_outcome?: string;
+          message?: string;
+          error?: string;
+        }
+
+        const response: CallTranscriptResponse = {
           conversation_id: status.conversation_id,
           status: status.status,
           duration_seconds: status.duration_seconds,

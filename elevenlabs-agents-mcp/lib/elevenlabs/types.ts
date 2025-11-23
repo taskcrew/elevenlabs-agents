@@ -25,10 +25,25 @@ export interface ConversationConfig {
   metadata?: Record<string, any>;
 }
 
+/**
+ * Conversation status enum - centralized status values
+ */
+export enum ConversationStatusEnum {
+  PENDING = 'pending',
+  PROCESSING = 'processing',
+  IN_PROGRESS = 'in-progress',
+  INITIATED = 'initiated',
+  COMPLETED = 'completed',
+  DONE = 'done',
+  FAILED = 'failed'
+}
+
+export type ConversationStatusType = ConversationStatusEnum | string;
+
 export interface ConversationResponse {
   conversation_id: string;
   agent_id: string;
-  status: 'pending' | 'processing' | 'completed' | 'done' | 'failed' | 'in-progress' | 'initiated';
+  status: ConversationStatusType;
   created_at: string;
   updated_at?: string;
   webhook_url?: string;
@@ -37,13 +52,63 @@ export interface ConversationResponse {
 export interface ConversationStatus {
   conversation_id: string;
   agent_id: string;
-  status: 'pending' | 'processing' | 'completed' | 'done' | 'failed' | 'in-progress' | 'initiated';
+  status: ConversationStatusType;
   transcript?: ConversationTranscript;
   duration_seconds?: number;
   created_at: string;
   updated_at: string;
   error?: string;
   metadata?: Record<string, any>;
+}
+
+/**
+ * Helper to check if conversation is completed (done or completed status)
+ */
+export function isConversationCompleted(status: ConversationStatusType): boolean {
+  return status === ConversationStatusEnum.DONE || status === ConversationStatusEnum.COMPLETED;
+}
+
+/**
+ * Helper to check if conversation failed
+ */
+export function isConversationFailed(status: ConversationStatusType): boolean {
+  return status === ConversationStatusEnum.FAILED;
+}
+
+/**
+ * Helper to check if conversation is in progress
+ */
+export function isConversationInProgress(status: ConversationStatusType): boolean {
+  return status === ConversationStatusEnum.IN_PROGRESS ||
+         status === ConversationStatusEnum.PROCESSING ||
+         status === ConversationStatusEnum.PENDING;
+}
+
+/**
+ * Type guard for conversation metadata with accepted_time_unix_secs field
+ */
+export interface ConversationMetadataWithAcceptedTime {
+  accepted_time_unix_secs?: number | null;
+  [key: string]: any;
+}
+
+/**
+ * Type guard to check if metadata has accepted_time_unix_secs field
+ */
+export function hasAcceptedTimeField(metadata: any): metadata is ConversationMetadataWithAcceptedTime {
+  return metadata !== null &&
+         metadata !== undefined &&
+         typeof metadata === 'object' &&
+         'accepted_time_unix_secs' in metadata;
+}
+
+/**
+ * Helper to detect "no answer" scenario
+ */
+export function isNoAnswerScenario(status: ConversationStatus): boolean {
+  return status.status === ConversationStatusEnum.INITIATED &&
+         hasAcceptedTimeField(status.metadata) &&
+         status.metadata.accepted_time_unix_secs === null;
 }
 
 export interface ConversationTranscript {

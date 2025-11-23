@@ -13,8 +13,23 @@ import {
   ElevenLabsError,
   ListPhoneNumbersResponse,
   OutboundCallConfig,
-  OutboundCallResponse
+  OutboundCallResponse,
+  isConversationCompleted,
+  isConversationFailed
 } from './types.js';
+import {
+  DEFAULT_TIMEOUT_MS,
+  DEFAULT_BASE_URL,
+  DEFAULT_MAX_RETRIES,
+  RETRY_STATUS_CODES,
+  INITIAL_RETRY_DELAY_MS,
+  RETRY_BACKOFF_MULTIPLIER,
+  MAX_RETRY_DELAY_MS,
+  DEFAULT_POLL_INTERVAL_MS,
+  POLL_BACKOFF_MULTIPLIER,
+  MAX_POLL_INTERVAL_MS,
+  DEFAULT_CONVERSATION_TIMEOUT_MS
+} from './constants.js';
 
 export class ElevenLabsClient {
   private client: AxiosInstance;
@@ -23,11 +38,11 @@ export class ElevenLabsClient {
 
   constructor(config: ApiConfig) {
     this.apiKey = config.apiKey;
-    this.maxRetries = config.maxRetries || 3;
+    this.maxRetries = config.maxRetries || DEFAULT_MAX_RETRIES;
 
     this.client = axios.create({
-      baseURL: config.baseUrl || 'https://api.elevenlabs.io/v1',
-      timeout: config.timeout || 30000,
+      baseURL: config.baseUrl || DEFAULT_BASE_URL,
+      timeout: config.timeout || DEFAULT_TIMEOUT_MS,
       headers: {
         'xi-api-key': this.apiKey,
         'Content-Type': 'application/json',
@@ -43,19 +58,26 @@ export class ElevenLabsClient {
       (response) => response,
       async (error: AxiosError) => {
         const config = error.config;
-        const retryCount = (config as any)._retryCount || 0;
+        // Track retry count on config object
+        interface ConfigWithRetry {
+          _retryCount?: number;
+        }
+        const retryCount = (config as ConfigWithRetry)?._retryCount || 0;
 
         // Check if we should retry
         if (
           retryCount < this.maxRetries &&
           config &&
           error.response &&
-          [429, 500, 502, 503, 504].includes(error.response.status)
+          RETRY_STATUS_CODES.includes(error.response.status)
         ) {
-          (config as any)._retryCount = retryCount + 1;
+          (config as ConfigWithRetry)._retryCount = retryCount + 1;
 
           // Exponential backoff
-          const delay = Math.min(1000 * Math.pow(2, retryCount), 10000);
+          const delay = Math.min(
+            INITIAL_RETRY_DELAY_MS * Math.pow(RETRY_BACKOFF_MULTIPLIER, retryCount),
+            MAX_RETRY_DELAY_MS
+          );
           await new Promise((resolve) => setTimeout(resolve, delay));
 
           return this.client.request(config);
@@ -66,14 +88,32 @@ export class ElevenLabsClient {
     );
   }
 
+  /**
+   * Categorize error as retryable or non-retryable
+   */
+  private isRetryableError(error: AxiosError): boolean {
+    if (!error.response) {
+      // Network errors are retryable
+      return true;
+    }
+
+    const status = error.response.status;
+    // Retryable: rate limit, server errors
+    // Non-retryable: client errors (400, 401, 403, 404)
+    return RETRY_STATUS_CODES.includes(status);
+  }
+
   private formatError(error: AxiosError): Error {
+    const retryable = this.isRetryableError(error);
+    const retryableMsg = retryable ? '(retryable)' : '(non-retryable)';
+
     if (error.response?.data) {
       const elevenLabsError = error.response.data as ElevenLabsError;
       return new Error(
-        `ElevenLabs API Error: ${elevenLabsError.error?.message || 'Unknown error'} (${error.response.status})`
+        `ElevenLabs API Error ${retryableMsg}: ${elevenLabsError.error?.message || 'Unknown error'} (${error.response.status})`
       );
     }
-    return new Error(`Network error: ${error.message}`);
+    return new Error(`Network error ${retryableMsg}: ${error.message}`);
   }
 
   /**
@@ -152,8 +192,8 @@ export class ElevenLabsClient {
     } = {}
   ): Promise<ConversationStatus> {
     const {
-      timeout = 300000, // 5 minutes default
-      pollInterval = 2000, // 2 seconds default
+      timeout = DEFAULT_CONVERSATION_TIMEOUT_MS,
+      pollInterval = DEFAULT_POLL_INTERVAL_MS,
       onProgress
     } = options;
 
@@ -168,16 +208,24 @@ export class ElevenLabsClient {
           onProgress(status.status);
         }
 
-        if (status.status === 'done' || status.status === 'failed') {
+        if (isConversationCompleted(status.status) || isConversationFailed(status.status)) {
           return status;
         }
 
         // Exponential backoff for polling
         await new Promise(resolve => setTimeout(resolve, currentPollInterval));
-        currentPollInterval = Math.min(currentPollInterval * 1.5, 10000); // Cap at 10 seconds
+        currentPollInterval = Math.min(
+          currentPollInterval * POLL_BACKOFF_MULTIPLIER,
+          MAX_POLL_INTERVAL_MS
+        );
       } catch (error) {
-        console.error('Error polling conversation status:', error);
-        // Continue polling even if there's an error
+        // Distinguish between retryable and non-retryable errors
+        if (error instanceof Error && error.message.includes('(non-retryable)')) {
+          // Don't continue polling on non-retryable errors (404, 403, etc.)
+          throw error;
+        }
+        // Continue polling for transient/retryable errors
+        console.error('Transient error polling conversation status, retrying:', error);
         await new Promise(resolve => setTimeout(resolve, currentPollInterval));
       }
     }
@@ -211,9 +259,6 @@ export class ElevenLabsClient {
           to_number: config.to_number,
         }
       );
-
-      // Log the full response for debugging
-      console.log('Outbound call response:', JSON.stringify(response.data, null, 2));
 
       return response.data;
     } catch (error) {

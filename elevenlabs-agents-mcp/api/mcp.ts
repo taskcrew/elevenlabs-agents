@@ -7,18 +7,16 @@ import { VercelRequest, VercelResponse } from '@vercel/node';
 import { JSONRPCRequest } from '@modelcontextprotocol/sdk/types.js';
 import { TOOLS, ToolHandlers } from '../lib/mcp/tools.js';
 
-// Initialize tool handlers with API key
-let toolHandlers: ToolHandlers | null = null;
-
+/**
+ * Get tool handlers with API key
+ * Note: No caching to avoid state issues in serverless environment
+ */
 function getToolHandlers(): ToolHandlers {
-  if (!toolHandlers) {
-    const apiKey = process.env.ELEVENLABS_API_KEY;
-    if (!apiKey) {
-      throw new Error('ELEVENLABS_API_KEY environment variable is required');
-    }
-    toolHandlers = new ToolHandlers(apiKey);
+  const apiKey = process.env.ELEVENLABS_API_KEY;
+  if (!apiKey) {
+    throw new Error('ELEVENLABS_API_KEY environment variable is required');
   }
-  return toolHandlers;
+  return new ToolHandlers(apiKey);
 }
 
 export default async function handler(
