@@ -64,9 +64,9 @@ vercel --prod
 - Standard: Vercel's recommended approach
 
 **CORS Security**:
-- In production, set `ALLOWED_ORIGINS` to restrict which domains can access your MCP server
-- Without `ALLOWED_ORIGINS` in production, all origins will be blocked by default
-- In development (`NODE_ENV !== 'production'`), all origins are allowed if `ALLOWED_ORIGINS` is not set
+- Server-to-server requests (MCP clients, curl, etc.) work without CORS configuration - they're secured by the API key
+- Browser-based requests require `ALLOWED_ORIGINS` to be set in production
+- In development (`NODE_ENV !== 'production'`), all browser origins are allowed if `ALLOWED_ORIGINS` is not set
 
 ### 4. Configure Claude Code
 
@@ -273,12 +273,12 @@ Contributions are welcome! Please ensure:
 ## Security Considerations
 
 - **API Keys**: Stored as environment variables, never committed to version control
-- **CORS Protection**: Configure `ALLOWED_ORIGINS` environment variable to restrict access
-  - Production: Origins are blocked by default unless explicitly allowed
-  - Development: All origins allowed if `ALLOWED_ORIGINS` not set
+- **CORS Protection**: For browser-based access, configure `ALLOWED_ORIGINS` environment variable
+  - Server-to-server requests (MCP clients): No CORS needed, secured by API key
+  - Browser requests: Origins checked against `ALLOWED_ORIGINS` whitelist
+  - Development: All browser origins allowed if `ALLOWED_ORIGINS` not set
 - **Error Messages**: Stack traces are logged server-side but never exposed in API responses
 - **Request Validation**: All requests validated as JSON-RPC 2.0 format
-- **Origin Verification**: Request origins checked against whitelist before processing
 
 ## License
 

@@ -10,24 +10,35 @@ import { MCP_PROTOCOL_VERSION, MCP_SERVER_NAME, MCP_SERVER_VERSION } from '../li
 
 /**
  * Get allowed CORS origin based on request and environment configuration
+ *
+ * CORS is a browser security mechanism. Server-to-server requests (like MCP clients)
+ * don't send Origin headers and don't need CORS protection - they're secured by API keys.
+ *
  * @param requestOrigin - The Origin header from the request
- * @returns The allowed origin to set in Access-Control-Allow-Origin, or null to deny
+ * @returns The allowed origin for CORS header, or null if no CORS headers needed
  */
 function getAllowedOrigin(requestOrigin: string | undefined): string | null {
+  // No Origin header = server-to-server request (MCP clients, curl, etc.)
+  // These don't need CORS headers and should be allowed (secured by API key)
+  if (!requestOrigin) {
+    return null;
+  }
+
+  // Browser request with Origin header - apply CORS rules
   const allowedOrigins = process.env.ALLOWED_ORIGINS?.split(',').map((o: string) => o.trim()) || [];
 
-  // In development, allow all origins if none specified
+  // In development, allow all browser origins if none specified
   if (process.env.NODE_ENV !== 'production' && allowedOrigins.length === 0) {
     return '*';
   }
 
-  // Check if request origin is in allowed list
-  if (requestOrigin && allowedOrigins.includes(requestOrigin)) {
+  // Check if browser origin is in allowed list
+  if (allowedOrigins.includes(requestOrigin)) {
     return requestOrigin;
   }
 
-  // Default: no CORS header (block the request)
-  return null;
+  // Browser origin not in allowed list - will be blocked
+  return 'blocked';
 }
 
 /**
@@ -50,6 +61,13 @@ export default async function handler(
   const requestOrigin = req.headers.origin as string | undefined;
   const allowedOrigin = getAllowedOrigin(requestOrigin);
 
+  // Block browser requests from non-allowed origins
+  if (allowedOrigin === 'blocked') {
+    return res.status(403).json({ error: 'CORS policy: Origin not allowed' });
+  }
+
+  // Set CORS headers for browser requests (allowedOrigin is set)
+  // Server-to-server requests (allowedOrigin is null) don't need CORS headers
   if (allowedOrigin) {
     res.setHeader('Access-Control-Allow-Origin', allowedOrigin);
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
@@ -65,11 +83,6 @@ export default async function handler(
   if (req.method === 'OPTIONS') {
     res.status(200).end();
     return;
-  }
-
-  // If no allowed origin in production, reject the request
-  if (!allowedOrigin) {
-    return res.status(403).json({ error: 'CORS policy: Origin not allowed' });
   }
 
   // Only accept POST requests with JSON-RPC
