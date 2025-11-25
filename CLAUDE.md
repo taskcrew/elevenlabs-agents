@@ -4,14 +4,23 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-This is an ElevenLabs Agents MCP (Model Context Protocol) server that integrates with the ElevenLabs Agents API. It's designed to run as a serverless function on Vercel, allowing AI assistants to interact with ElevenLabs voice agents through conversations and outbound phone calls.
+This repository contains two components for integrating ElevenLabs Conversational AI agents:
+
+1. **Claude Code Skill** (`skill/`) - Pre-built skill definition with usage examples and API reference
+2. **MCP Server** (`mcp-server/`) - Model Context Protocol server that runs as a Vercel serverless function
+
+The MCP server integrates with the ElevenLabs Agents API, allowing AI assistants to interact with voice agents through conversations and outbound phone calls.
 
 **Key constraint**: Operations are limited by Vercel's 300-second (5 minute) serverless timeout. Conversations default to 50-second timeout but can be configured up to 300 seconds.
 
 ## Development Commands
 
+**Important**: All development commands should be run from the `mcp-server/` directory.
+
 ### Local Development
 ```bash
+cd mcp-server
+
 # Install dependencies
 npm install
 
@@ -28,6 +37,8 @@ npm run test
 
 ### Deployment
 ```bash
+cd mcp-server
+
 # Deploy to Vercel preview
 vercel
 
@@ -36,11 +47,17 @@ npm run deploy  # or: vercel --prod
 ```
 
 ### Environment Setup
+
+**Critical**: For production, set `ELEVENLABS_API_KEY` as a Vercel environment variable in your project settings, not in `.env` files.
+
+For local development only:
 ```bash
+cd mcp-server
+
 # Copy example environment file
 cp .env.local.example .env.local
 
-# Required environment variable
+# Required environment variable (local dev only)
 ELEVENLABS_API_KEY=your_elevenlabs_api_key_here
 ```
 
@@ -48,9 +65,9 @@ ELEVENLABS_API_KEY=your_elevenlabs_api_key_here
 
 ### Core Components
 
-**Three-Layer Architecture:**
+**Three-Layer Architecture (in `mcp-server/`):**
 
-1. **API Layer** (`api/mcp.ts`)
+1. **API Layer** (`mcp-server/api/mcp.ts`)
    - Vercel serverless function handler
    - Handles JSON-RPC 2.0 requests over HTTP
    - Stateless design with no persistent connections
@@ -58,7 +75,7 @@ ELEVENLABS_API_KEY=your_elevenlabs_api_key_here
    - Supports methods: `initialize`, `tools/list`, `tools/call`
    - URL routing: `/api/mcp` or `/mcp` (via vercel.json rewrite)
 
-2. **MCP Layer** (`lib/mcp/`)
+2. **MCP Layer** (`mcp-server/lib/mcp/`)
    - `server.ts`: MCP server implementation for stdio transport (local testing)
    - `tools.ts`: Tool definitions and handlers for seven MCP tools:
      - `list_agents`: Returns all agents in the account
@@ -70,7 +87,7 @@ ELEVENLABS_API_KEY=your_elevenlabs_api_key_here
      - `get_call_transcript`: Retrieves full transcript of completed call
    - Each tool returns content in MCP format: `{ content: [{ type: 'text', text: '...' }] }`
 
-3. **ElevenLabs Client Layer** (`lib/elevenlabs/`)
+3. **ElevenLabs Client Layer** (`mcp-server/lib/elevenlabs/`)
    - `client.ts`: HTTP client for ElevenLabs API
      - Implements retry logic with exponential backoff
      - Handles rate limiting (429) and server errors (500+)
@@ -136,7 +153,7 @@ The `initiateOutboundCall` method:
 
 ### Adding a New MCP Tool
 
-1. Add tool schema to `TOOLS` array in `lib/mcp/tools.ts`
+1. Add tool schema to `TOOLS` array in `mcp-server/lib/mcp/tools.ts`
 2. Implement handler method in `ToolHandlers` class
 3. Add case to `handleToolCall` switch statement
 4. Update API layer if needed (usually auto-handled)
@@ -144,9 +161,9 @@ The `initiateOutboundCall` method:
 ### Testing Changes Locally
 
 1. Set `ELEVENLABS_API_KEY` environment variable
-2. Run `npm run dev` to start Vercel dev server
+2. Run `cd mcp-server && npm run dev` to start Vercel dev server
 3. Make POST requests to `http://localhost:3000/api/mcp` with JSON-RPC payload
-4. Or run `node lib/mcp/server.ts` for stdio transport testing
+4. Or run `cd mcp-server && node lib/mcp/server.ts` for stdio transport testing
 
 ### Debugging Conversation Timeouts
 
@@ -167,29 +184,40 @@ The `initiateOutboundCall` method:
 
 ## Project Structure
 
-**Note**: The actual codebase is located in the `elevenlabs-agents-mcp/` subdirectory. All commands should be run from that directory.
+```
+elevenlabs-agents/
+├── README.md               # Main repository documentation
+├── CLAUDE.md               # This file - project instructions for Claude Code
+├── .gitignore              # Git ignore configuration
+├── skill/                  # Claude Code skill files
+│   ├── SKILL.md            # Skill definition and usage guide
+│   ├── examples.md         # Comprehensive usage examples
+│   └── reference.md        # API reference documentation
+└── mcp-server/             # MCP server implementation
+    ├── README.md           # MCP-specific documentation
+    ├── api/
+    │   └── mcp.ts          # Vercel serverless handler (HTTP transport)
+    ├── lib/
+    │   ├── elevenlabs/
+    │   │   ├── client.ts   # ElevenLabs API client with retry logic
+    │   │   └── types.ts    # TypeScript type definitions
+    │   └── mcp/
+    │       ├── server.ts   # MCP server (stdio transport)
+    │       └── tools.ts    # MCP tool definitions and handlers
+    ├── test/
+    │   └── test-mcp.ts     # Test script
+    ├── vercel.json         # Vercel configuration (timeout, rewrites)
+    ├── tsconfig.json       # TypeScript configuration
+    └── package.json        # Dependencies and scripts
+```
 
-```
-elevenlabs-agents-mcp/
-├── api/
-│   └── mcp.ts              # Vercel serverless handler (HTTP transport)
-├── lib/
-│   ├── elevenlabs/
-│   │   ├── client.ts       # ElevenLabs API client with retry logic
-│   │   └── types.ts        # TypeScript type definitions
-│   └── mcp/
-│       ├── server.ts       # MCP server (stdio transport)
-│       └── tools.ts        # MCP tool definitions and handlers
-├── test/
-│   └── test-mcp.ts         # Test script
-├── vercel.json             # Vercel configuration (timeout, rewrites)
-├── tsconfig.json           # TypeScript configuration
-└── package.json            # Dependencies and scripts
-```
+**Note**: All development commands should be run from the `mcp-server/` directory.
 
 ## Security Notes
 
-- API keys stored as environment variables (never in code)
+- **API keys stored as Vercel environment variables** (never in code or `.env` files in production)
+- For production: Set `ELEVENLABS_API_KEY` in Vercel project settings under Environment Variables
+- For local development only: Use `.env.local` file (never commit this file)
 - CORS configured in API handler for MCP client access
 - All requests validated as JSON-RPC 2.0 format
 - Error messages sanitized to avoid leaking sensitive data

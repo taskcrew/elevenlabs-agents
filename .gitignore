@@ -3,19 +3,19 @@
 .claude
 
 # Dependencies
-elevenlabs-agents-mcp/node_modules/
+mcp-server/node_modules/
 
 # Environment files
-elevenlabs-agents-mcp/.env
-elevenlabs-agents-mcp/.env.local
-elevenlabs-agents-mcp/.env*.local
+mcp-server/.env
+mcp-server/.env.local
+mcp-server/.env*.local
 
 # Build output
-elevenlabs-agents-mcp/dist/
+mcp-server/dist/
 
 # Logs
-elevenlabs-agents-mcp/*.log
-elevenlabs-agents-mcp/npm-debug.log*
+mcp-server/*.log
+mcp-server/npm-debug.log*
 
 # OS files
 .DS_Store
