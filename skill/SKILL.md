@@ -7,6 +7,27 @@ description: Work with ElevenLabs Conversational AI agents - initiate calls, ret
 
 Interact with ElevenLabs Conversational AI agents to initiate voice conversations, retrieve call transcripts, and manage outbound calling capabilities.
 
+## Prerequisites
+
+This skill requires the ElevenLabs Agents MCP server to be deployed and configured:
+
+1. **Deploy the MCP server** from this repository's `mcp-server/` directory to Vercel
+2. **Set the `ELEVENLABS_API_KEY`** as a Vercel environment variable (not in .env files)
+3. **Add to your Claude Code MCP config** (`~/.claude.json` or project `.claude/settings.json`):
+
+```json
+{
+  "mcpServers": {
+    "elevenlabs-agents": {
+      "url": "https://your-vercel-deployment.vercel.app/mcp",
+      "transport": "http"
+    }
+  }
+}
+```
+
+See the repository README for detailed setup instructions: https://github.com/taskcrew/elevenlabs-agents
+
 ## When to Use This Skill
 
 Use this skill when you need to:

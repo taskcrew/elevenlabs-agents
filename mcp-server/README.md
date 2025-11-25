@@ -1,13 +1,17 @@
 # ElevenLabs Agents MCP Server
 
-A Model Context Protocol (MCP) server that integrates with ElevenLabs Agents API, allowing you to interact with AI agents through voice conversations. Designed to run on Vercel as a serverless function.
+A Model Context Protocol (MCP) server that integrates with ElevenLabs Agents API, allowing you to interact with AI agents through voice conversations and outbound phone calls. Designed to run on Vercel as a serverless function.
+
+> **Part of the ElevenLabs Agents Integration** - See the [main repository](https://github.com/taskcrew/elevenlabs-agents) for the Claude Code skill and full documentation.
 
 ## Features
 
-- **List Agents**: Retrieve all available ElevenLabs agents in your account
-- **Get Agent Details**: Get detailed information about specific agents
-- **Initiate Calls**: Start conversations with agents and receive complete transcripts
-- **Vercel Optimized**: Built for serverless deployment with 60-second timeout handling
+- **Agent Management**: List and get details of ElevenLabs agents
+- **Conversation Initiation**: Start conversations and receive complete transcripts
+- **Outbound Calling**: Make phone calls to any number using AI agents
+- **Status Tracking**: Monitor call progress and outcomes (completed, failed, no-answer)
+- **Transcript Retrieval**: Get full conversation transcripts with metadata and costs
+- **Vercel Optimized**: Built for serverless deployment (up to 300-second timeout)
 
 ## Prerequisites
 
@@ -15,31 +19,20 @@ A Model Context Protocol (MCP) server that integrates with ElevenLabs Agents API
 - [Vercel Account](https://vercel.com)
 - Node.js 18+ (for local development)
 
-## Setup
+## Quick Start
 
 ### 1. Clone and Install
 
 ```bash
-git clone <repository-url>
-cd elevenlabs-agents-mcp
+# Clone the repository
+git clone https://github.com/taskcrew/elevenlabs-agents.git
+cd elevenlabs-agents/mcp-server
+
+# Install dependencies
 npm install
 ```
 
-### 2. Configure Environment
-
-Copy the example environment file:
-
-```bash
-cp .env.local.example .env.local
-```
-
-Edit `.env.local` with your ElevenLabs API key:
-
-```env
-ELEVENLABS_API_KEY=your_elevenlabs_api_key_here
-```
-
-### 3. Deploy to Vercel
+### 2. Deploy to Vercel
 
 ```bash
 # Install Vercel CLI if not already installed
@@ -48,31 +41,60 @@ npm i -g vercel
 # Login to Vercel
 vercel login
 
-# Deploy to preview
-vercel
-
 # Deploy to production
 vercel --prod
 ```
 
-### 4. Configure Environment Variables in Vercel
+### 3. Configure Environment Variable in Vercel (CRITICAL)
 
-In your Vercel project settings, add:
+**Important**: Set your API key in Vercel, not in `.env` files.
 
-- `ELEVENLABS_API_KEY`: Your ElevenLabs API key
+1. Go to your Vercel project dashboard
+2. Navigate to **Settings** → **Environment Variables**
+3. Add: `ELEVENLABS_API_KEY` = `your_elevenlabs_api_key_here`
+4. Apply to: Production, Preview, and Development
+
+**Why Vercel Environment Variables?**
+- Secure: Never committed to version control
+- Automatic: Available to all serverless functions
+- Standard: Vercel's recommended approach
+
+### 4. Configure Claude Code
+
+Add to your Claude Code MCP config (`~/.claude.json` or project config):
+
+```json
+{
+  "mcpServers": {
+    "elevenlabs-agents": {
+      "url": "https://your-app.vercel.app/mcp",
+      "transport": "http"
+    }
+  }
+}
+```
+
+### Local Development Only
+
+For local testing, you can use a `.env.local` file (never commit this):
+
+```bash
+cp .env.local.example .env.local
+# Edit .env.local with your API key
+```
 
 ## MCP Tools
 
-### `list_agents`
+### Agent Management
 
+#### `list_agents`
 List all available ElevenLabs agents in your account.
 
 **Parameters**: None
 
 **Returns**: Array of agent objects with metadata
 
-### `get_agent`
-
+#### `get_agent`
 Get detailed information about a specific agent.
 
 **Parameters**:
@@ -80,8 +102,9 @@ Get detailed information about a specific agent.
 
 **Returns**: Agent details including name, description, voice settings
 
-### `initiate_agent_call`
+### Conversation Initiation
 
+#### `initiate_agent_call`
 Start a conversation with an ElevenLabs agent and wait for completion.
 
 **Parameters**:
@@ -92,7 +115,44 @@ Start a conversation with an ElevenLabs agent and wait for completion.
 
 **Returns**: Complete conversation transcript or error if timeout
 
-**Note**: Default timeout is 50 seconds for reliability, but can be configured up to 300 seconds (5 minutes) to match Vercel's serverless function limit.
+**Note**: Default timeout is 50 seconds for reliability, but can be configured up to 300 seconds.
+
+### Outbound Calling
+
+#### `list_phone_numbers`
+List all available phone numbers for making outbound calls.
+
+**Parameters**: None
+
+**Returns**: Array of phone number objects with IDs and labels
+
+#### `initiate_outbound_call`
+Initiate an outbound phone call to any phone number using an ElevenLabs agent.
+
+**Parameters**:
+- `agent_id` (string, required): The agent to use for the call
+- `to_number` (string, required): Phone number in E.164 format (e.g., +15551234567)
+- `agent_phone_number_id` (string, optional): Specific phone number ID to call from
+
+**Returns**: Conversation ID for tracking the call
+
+### Status & Transcripts
+
+#### `get_call_status`
+Get the current status of a conversation/call.
+
+**Parameters**:
+- `conversation_id` (string, required): The conversation ID to check
+
+**Returns**: Status (initiated, in-progress, processing, done, failed) and call_outcome (completed, failed, no_answer, in_progress)
+
+#### `get_call_transcript`
+Get the full transcript and details of a call. Works for completed, failed, and no-answer scenarios.
+
+**Parameters**:
+- `conversation_id` (string, required): The conversation ID to retrieve
+
+**Returns**: Full transcript with conversation turns, metadata, costs, and call_outcome
 
 ## Usage with Claude Agent SDK
 
@@ -211,9 +271,15 @@ Contributions are welcome! Please ensure:
 
 MIT
 
+## Related Documentation
+
+- **Claude Code Skill**: See the `skill/` directory for usage examples and API reference
+- **Main Repository**: [github.com/taskcrew/elevenlabs-agents](https://github.com/taskcrew/elevenlabs-agents)
+
 ## Support
 
 For issues or questions:
-- ElevenLabs API: [ElevenLabs Documentation](https://docs.elevenlabs.io)
-- MCP Protocol: [MCP Documentation](https://modelcontextprotocol.com)
-- Vercel Deployment: [Vercel Documentation](https://vercel.com/docs)
+- **GitHub Issues**: [Report a bug or request a feature](https://github.com/taskcrew/elevenlabs-agents/issues)
+- **ElevenLabs API**: [ElevenLabs Documentation](https://docs.elevenlabs.io)
+- **MCP Protocol**: [MCP Documentation](https://modelcontextprotocol.com)
+- **Vercel Deployment**: [Vercel Documentation](https://vercel.com/docs)

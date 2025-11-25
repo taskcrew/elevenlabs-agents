@@ -300,10 +300,20 @@ When monitoring outbound calls:
 
 ## MCP Server Configuration
 
-The ElevenLabs Agents MCP server is deployed at:
-- Production URL: `https://elevenlabs-agents-mcp.vercel.app/mcp`
-- Transport: HTTP
-- Authentication: Via ELEVENLABS_API_KEY environment variable
+Deploy your own MCP server from the `mcp-server/` directory in this repository:
+
+```bash
+cd mcp-server
+npm install
+vercel --prod
+```
+
+Then configure Claude Code to connect:
+- **Your URL**: `https://your-app.vercel.app/mcp` (replace with your Vercel deployment URL)
+- **Transport**: HTTP
+- **Authentication**: Set `ELEVENLABS_API_KEY` in Vercel environment variables (Dashboard → Settings → Environment Variables)
+
+**Important**: Never commit API keys. Always use Vercel environment variables for production.
 
 ## Troubleshooting
 
