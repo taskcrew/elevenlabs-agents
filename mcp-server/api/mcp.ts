@@ -6,6 +6,7 @@
 import { VercelRequest, VercelResponse } from '@vercel/node';
 import { JSONRPCRequest } from '@modelcontextprotocol/sdk/types.js';
 import { TOOLS, ToolHandlers } from '../lib/mcp/tools.js';
+import { MCP_PROTOCOL_VERSION, MCP_SERVER_NAME, MCP_SERVER_VERSION } from '../lib/elevenlabs/constants.js';
 
 /**
  * Get allowed CORS origin based on request and environment configuration
@@ -96,13 +97,13 @@ export default async function handler(
     switch (request.method) {
       case 'initialize':
         result = {
-          protocolVersion: '2024-11-05',
+          protocolVersion: MCP_PROTOCOL_VERSION,
           capabilities: {
             tools: {}
           },
           serverInfo: {
-            name: 'elevenlabs-agents',
-            version: '1.0.0'
+            name: MCP_SERVER_NAME,
+            version: MCP_SERVER_VERSION
           }
         };
         break;
@@ -114,7 +115,7 @@ export default async function handler(
         break;
 
       case 'tools/call':
-        const params = request.params as { name: string; arguments?: any };
+        const params = request.params as { name: string; arguments?: Record<string, unknown> };
         const handlers = getToolHandlers();
         result = await handlers.handleToolCall(params.name, params.arguments || {});
         break;

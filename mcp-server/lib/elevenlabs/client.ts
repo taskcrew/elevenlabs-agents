@@ -69,12 +69,11 @@ export class ElevenLabsClient {
         // Track retry count on config object
         const retryCount = (config as ConfigWithRetry)?._retryCount || 0;
 
-        // Check if we should retry
+        // Check if we should retry using the existing isRetryableError method
         if (
           retryCount < this.maxRetries &&
           config &&
-          error.response &&
-          RETRY_STATUS_CODES.includes(error.response.status)
+          this.isRetryableError(error)
         ) {
           (config as ConfigWithRetry)._retryCount = retryCount + 1;
 

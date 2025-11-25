@@ -1,5 +1,11 @@
 /**
  * MCP Server implementation for ElevenLabs Agents
+ *
+ * Architecture Note: This uses the low-level Server API rather than McpServer because:
+ * 1. The primary production deployment is via HTTP (api/mcp.ts), which handles raw JSON-RPC
+ * 2. This stdio server is only for local testing
+ * 3. Tool schemas are defined as plain JSON Schema (not Zod) to share with HTTP handler
+ * 4. McpServer would require Zod schemas and duplicate the tool definitions
  */
 
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
@@ -11,6 +17,7 @@ import {
   McpError
 } from '@modelcontextprotocol/sdk/types.js';
 import { TOOLS, ToolHandlers } from './tools.js';
+import { MCP_SERVER_NAME, MCP_SERVER_VERSION } from '../elevenlabs/constants.js';
 
 /**
  * Create and configure the MCP server
@@ -18,8 +25,8 @@ import { TOOLS, ToolHandlers } from './tools.js';
 export function createMCPServer(apiKey: string): Server {
   const server = new Server(
     {
-      name: 'elevenlabs-agents',
-      version: '1.0.0',
+      name: MCP_SERVER_NAME,
+      version: MCP_SERVER_VERSION,
     },
     {
       capabilities: {

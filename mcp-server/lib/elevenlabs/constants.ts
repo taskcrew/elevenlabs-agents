@@ -43,3 +43,14 @@ export const DEFAULT_CONVERSATION_TIMEOUT_MS = 300000;
 
 /** Default timeout for MCP tool calls (50 seconds for Vercel compatibility) */
 export const DEFAULT_TOOL_TIMEOUT_MS = 50000;
+
+// MCP Protocol Configuration
+
+/** MCP protocol version */
+export const MCP_PROTOCOL_VERSION = '2024-11-05';
+
+/** MCP server name */
+export const MCP_SERVER_NAME = 'elevenlabs-agents';
+
+/** MCP server version */
+export const MCP_SERVER_VERSION = '1.0.0';

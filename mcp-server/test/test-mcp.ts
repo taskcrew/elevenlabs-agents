@@ -14,17 +14,17 @@ const MCP_URL = process.env.MCP_URL || 'http://localhost:3000/api/mcp';
 interface JSONRPCRequest {
   jsonrpc: '2.0';
   method: string;
-  params?: any;
+  params?: Record<string, unknown>;
   id: number;
 }
 
 interface JSONRPCResponse {
   jsonrpc: '2.0';
-  result?: any;
+  result?: unknown;
   error?: {
     code: number;
     message: string;
-    data?: any;
+    data?: unknown;
   };
   id: number;
 }
@@ -32,7 +32,7 @@ interface JSONRPCResponse {
 class MCPTestClient {
   private requestId = 1;
 
-  async sendRequest(method: string, params?: any): Promise<any> {
+  async sendRequest(method: string, params?: Record<string, unknown>): Promise<unknown> {
     const request: JSONRPCRequest = {
       jsonrpc: '2.0',
       method,
@@ -78,7 +78,7 @@ class MCPTestClient {
     return this.sendRequest('tools/list');
   }
 
-  async callTool(name: string, args?: any) {
+  async callTool(name: string, args?: Record<string, unknown>) {
     return this.sendRequest('tools/call', { name, arguments: args });
   }
 }
@@ -103,12 +103,24 @@ async function runTests() {
     const agentsResult = await client.callTool('list_agents');
 
     // Parse the response to get agents
-    let agents = [];
+    let agents: Array<{ agent_id: string; name: string }> = [];
     try {
-      const content = agentsResult.content[0].text;
-      const parsed = JSON.parse(content);
-      agents = parsed.agents || [];
-      console.log(`Found ${agents.length} agents`);
+      // Type guard for agentsResult
+      if (
+        agentsResult &&
+        typeof agentsResult === 'object' &&
+        'content' in agentsResult &&
+        Array.isArray(agentsResult.content) &&
+        agentsResult.content.length > 0 &&
+        typeof agentsResult.content[0] === 'object' &&
+        agentsResult.content[0] !== null &&
+        'text' in agentsResult.content[0]
+      ) {
+        const content = agentsResult.content[0].text as string;
+        const parsed = JSON.parse(content);
+        agents = parsed.agents || [];
+        console.log(`Found ${agents.length} agents`);
+      }
     } catch (e) {
       console.log('Could not parse agents response');
     }
