@@ -50,7 +50,7 @@ export function createMCPServer(apiKey: string): Server {
       }
 
       // Call the appropriate handler
-      const result = await toolHandlers.handleToolCall(name, args);
+      const result = await toolHandlers.handleToolCall(name, args || {});
       return result;
     } catch (error) {
       // Handle errors appropriately

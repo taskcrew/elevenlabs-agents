@@ -8,6 +8,28 @@ import { JSONRPCRequest } from '@modelcontextprotocol/sdk/types.js';
 import { TOOLS, ToolHandlers } from '../lib/mcp/tools.js';
 
 /**
+ * Get allowed CORS origin based on request and environment configuration
+ * @param requestOrigin - The Origin header from the request
+ * @returns The allowed origin to set in Access-Control-Allow-Origin, or null to deny
+ */
+function getAllowedOrigin(requestOrigin: string | undefined): string | null {
+  const allowedOrigins = process.env.ALLOWED_ORIGINS?.split(',').map((o: string) => o.trim()) || [];
+
+  // In development, allow all origins if none specified
+  if (process.env.NODE_ENV !== 'production' && allowedOrigins.length === 0) {
+    return '*';
+  }
+
+  // Check if request origin is in allowed list
+  if (requestOrigin && allowedOrigins.includes(requestOrigin)) {
+    return requestOrigin;
+  }
+
+  // Default: no CORS header (block the request)
+  return null;
+}
+
+/**
  * Get tool handlers with API key
  * Note: No caching to avoid state issues in serverless environment
  */
@@ -23,15 +45,30 @@ export default async function handler(
   req: VercelRequest,
   res: VercelResponse
 ) {
-  // Enable CORS for MCP clients
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  // Configure CORS based on allowed origins
+  const requestOrigin = req.headers.origin as string | undefined;
+  const allowedOrigin = getAllowedOrigin(requestOrigin);
+
+  if (allowedOrigin) {
+    res.setHeader('Access-Control-Allow-Origin', allowedOrigin);
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+
+    // Only add credentials header if we're returning a specific origin (not wildcard)
+    if (allowedOrigin !== '*') {
+      res.setHeader('Access-Control-Allow-Credentials', 'true');
+    }
+  }
 
   // Handle preflight requests
   if (req.method === 'OPTIONS') {
     res.status(200).end();
     return;
+  }
+
+  // If no allowed origin in production, reject the request
+  if (!allowedOrigin) {
+    return res.status(403).json({ error: 'CORS policy: Origin not allowed' });
   }
 
   // Only accept POST requests with JSON-RPC
@@ -103,13 +140,12 @@ export default async function handler(
   } catch (error) {
     console.error('MCP server error:', error);
 
-    // Send error response
+    // Send error response (without stack trace to prevent information disclosure)
     return res.status(200).json({
       jsonrpc: '2.0',
       error: {
         code: -32603,
-        message: error instanceof Error ? error.message : 'Internal error',
-        data: error instanceof Error ? { stack: error.stack } : undefined
+        message: error instanceof Error ? error.message : 'Internal error'
       },
       id: req.body?.id || null
     });

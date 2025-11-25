@@ -45,19 +45,28 @@ vercel login
 vercel --prod
 ```
 
-### 3. Configure Environment Variable in Vercel (CRITICAL)
+### 3. Configure Environment Variables in Vercel (CRITICAL)
 
-**Important**: Set your API key in Vercel, not in `.env` files.
+**Important**: Set your environment variables in Vercel, not in `.env` files.
 
 1. Go to your Vercel project dashboard
 2. Navigate to **Settings** → **Environment Variables**
-3. Add: `ELEVENLABS_API_KEY` = `your_elevenlabs_api_key_here`
-4. Apply to: Production, Preview, and Development
+3. Add required variables:
+   - `ELEVENLABS_API_KEY` = `your_elevenlabs_api_key_here`
+4. Add optional configuration variables:
+   - `ALLOWED_ORIGINS` = `https://app1.example.com,https://app2.example.com` (comma-separated list of allowed CORS origins)
+   - `LOG_LEVEL` = `info` (optional: `debug`, `info`, `warn`, `error` - defaults to `info`)
+5. Apply to: Production, Preview, and Development
 
 **Why Vercel Environment Variables?**
 - Secure: Never committed to version control
 - Automatic: Available to all serverless functions
 - Standard: Vercel's recommended approach
+
+**CORS Security**:
+- In production, set `ALLOWED_ORIGINS` to restrict which domains can access your MCP server
+- Without `ALLOWED_ORIGINS` in production, all origins will be blocked by default
+- In development (`NODE_ENV !== 'production'`), all origins are allowed if `ALLOWED_ORIGINS` is not set
 
 ### 4. Configure Claude Code
 
@@ -263,9 +272,13 @@ Contributions are welcome! Please ensure:
 
 ## Security Considerations
 
-- API keys are stored as environment variables
-- Never expose API keys in client-side code
-- CORS is configured for MCP client access
+- **API Keys**: Stored as environment variables, never committed to version control
+- **CORS Protection**: Configure `ALLOWED_ORIGINS` environment variable to restrict access
+  - Production: Origins are blocked by default unless explicitly allowed
+  - Development: All origins allowed if `ALLOWED_ORIGINS` not set
+- **Error Messages**: Stack traces are logged server-side but never exposed in API responses
+- **Request Validation**: All requests validated as JSON-RPC 2.0 format
+- **Origin Verification**: Request origins checked against whitelist before processing
 
 ## License
 

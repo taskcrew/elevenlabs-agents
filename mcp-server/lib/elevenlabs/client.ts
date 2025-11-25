@@ -30,6 +30,14 @@ import {
   MAX_POLL_INTERVAL_MS,
   DEFAULT_CONVERSATION_TIMEOUT_MS
 } from './constants.js';
+import { logger } from './logger.js';
+
+/**
+ * Extended Axios config with retry tracking
+ */
+interface ConfigWithRetry {
+  _retryCount?: number;
+}
 
 export class ElevenLabsClient {
   private client: AxiosInstance;
@@ -59,9 +67,6 @@ export class ElevenLabsClient {
       async (error: AxiosError) => {
         const config = error.config;
         // Track retry count on config object
-        interface ConfigWithRetry {
-          _retryCount?: number;
-        }
         const retryCount = (config as ConfigWithRetry)?._retryCount || 0;
 
         // Check if we should retry
@@ -124,7 +129,7 @@ export class ElevenLabsClient {
       const response = await this.client.get<ListAgentsResponse>('/convai/agents');
       return response.data;
     } catch (error) {
-      console.error('Error listing agents:', error);
+      logger.error('Error listing agents:', error);
       throw error;
     }
   }
@@ -137,7 +142,7 @@ export class ElevenLabsClient {
       const response = await this.client.get<Agent>(`/convai/agents/${agentId}`);
       return response.data;
     } catch (error) {
-      console.error(`Error getting agent ${agentId}:`, error);
+      logger.error(`Error getting agent ${agentId}:`, error);
       throw error;
     }
   }
@@ -160,7 +165,7 @@ export class ElevenLabsClient {
       );
       return response.data;
     } catch (error) {
-      console.error('Error initiating conversation:', error);
+      logger.error('Error initiating conversation:', error);
       throw error;
     }
   }
@@ -175,7 +180,7 @@ export class ElevenLabsClient {
       );
       return response.data;
     } catch (error) {
-      console.error(`Error getting conversation status ${conversationId}:`, error);
+      logger.error(`Error getting conversation status ${conversationId}:`, error);
       throw error;
     }
   }
@@ -225,7 +230,7 @@ export class ElevenLabsClient {
           throw error;
         }
         // Continue polling for transient/retryable errors
-        console.error('Transient error polling conversation status, retrying:', error);
+        logger.error('Transient error polling conversation status, retrying:', error);
         await new Promise(resolve => setTimeout(resolve, currentPollInterval));
       }
     }
@@ -241,7 +246,7 @@ export class ElevenLabsClient {
       const response = await this.client.get<ListPhoneNumbersResponse>('/convai/phone-numbers/');
       return response.data;
     } catch (error) {
-      console.error('Error listing phone numbers:', error);
+      logger.error('Error listing phone numbers:', error);
       throw error;
     }
   }
@@ -262,7 +267,7 @@ export class ElevenLabsClient {
 
       return response.data;
     } catch (error) {
-      console.error('Error initiating outbound call:', error);
+      logger.error('Error initiating outbound call:', error);
       throw error;
     }
   }

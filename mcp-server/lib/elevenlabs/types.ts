@@ -12,17 +12,17 @@ export interface Agent {
   visibility?: 'public' | 'private';
   created_at?: string;
   updated_at?: string;
-  metadata?: Record<string, any>;
+  metadata?: Record<string, unknown>;
 }
 
 export interface ConversationConfig {
   agent_id: string;
   initial_message?: string;
-  custom_variables?: Record<string, any>;
+  custom_variables?: Record<string, unknown>;
   voice_override?: string;
   language?: string;
   webhook_url?: string;
-  metadata?: Record<string, any>;
+  metadata?: Record<string, unknown>;
 }
 
 /**
@@ -58,7 +58,7 @@ export interface ConversationStatus {
   created_at: string;
   updated_at: string;
   error?: string;
-  metadata?: Record<string, any>;
+  metadata?: Record<string, unknown>;
 }
 
 /**
@@ -89,13 +89,13 @@ export function isConversationInProgress(status: ConversationStatusType): boolea
  */
 export interface ConversationMetadataWithAcceptedTime {
   accepted_time_unix_secs?: number | null;
-  [key: string]: any;
+  [key: string]: unknown;
 }
 
 /**
  * Type guard to check if metadata has accepted_time_unix_secs field
  */
-export function hasAcceptedTimeField(metadata: any): metadata is ConversationMetadataWithAcceptedTime {
+export function hasAcceptedTimeField(metadata: unknown): metadata is ConversationMetadataWithAcceptedTime {
   return metadata !== null &&
          metadata !== undefined &&
          typeof metadata === 'object' &&
@@ -122,7 +122,7 @@ export interface TranscriptMessage {
   content: string;
   timestamp: string;
   duration_ms?: number;
-  metadata?: Record<string, any>;
+  metadata?: Record<string, unknown>;
 }
 
 export interface ElevenLabsError {
@@ -130,7 +130,7 @@ export interface ElevenLabsError {
     message: string;
     type: string;
     code?: string;
-    details?: Record<string, any>;
+    details?: Record<string, unknown>;
   };
 }
 

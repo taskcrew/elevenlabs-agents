@@ -13,10 +13,16 @@ export function isValidE164PhoneNumber(phoneNumber: string): boolean {
 }
 
 /**
- * Validates that a string is a non-empty UUID-like identifier
+ * Validates that a string is a valid identifier (alphanumeric with hyphens/underscores)
+ * ElevenLabs IDs are typically alphanumeric with possible hyphens, max 64 chars
  */
 export function isValidId(id: string): boolean {
-  return typeof id === 'string' && id.length > 0 && id.trim().length > 0;
+  if (typeof id !== 'string' || id.length === 0 || id.length > 64) {
+    return false;
+  }
+  // Allow alphanumeric, hyphens, and underscores
+  const idRegex = /^[a-zA-Z0-9_-]+$/;
+  return idRegex.test(id.trim());
 }
 
 /**

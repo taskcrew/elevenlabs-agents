@@ -13,6 +13,30 @@ import {
   validateAgentId,
   ValidationError
 } from './validation.js';
+import { logger } from '../elevenlabs/logger.js';
+
+/**
+ * Response structure for call transcript
+ */
+interface CallTranscriptResponse {
+  conversation_id: string;
+  status: string;
+  duration_seconds?: number;
+  transcript?: unknown;
+  metadata?: Record<string, unknown>;
+  call_outcome?: string;
+  message?: string;
+  error?: string;
+}
+
+/**
+ * Sanitizes error messages to prevent injection and limit length
+ */
+function sanitizeErrorMessage(error: unknown): string {
+  const message = error instanceof Error ? error.message : 'Unknown error';
+  // Truncate long messages and remove potential control characters
+  return message.slice(0, 500).replace(/[\x00-\x1F\x7F]/g, '');
+}
 
 // Tool schemas
 export const TOOLS: Tool[] = [
@@ -158,7 +182,7 @@ export class ToolHandlers {
         content: [
           {
             type: 'text',
-            text: `Error listing agents: ${error instanceof Error ? error.message : 'Unknown error'}`
+            text: `Error listing agents: ${sanitizeErrorMessage(error)}`
           }
         ],
         isError: true
@@ -187,7 +211,7 @@ export class ToolHandlers {
         content: [
           {
             type: 'text',
-            text: `Error getting agent: ${error instanceof Error ? error.message : 'Unknown error'}`
+            text: `Error getting agent: ${sanitizeErrorMessage(error)}`
           }
         ],
         isError: true
@@ -201,7 +225,7 @@ export class ToolHandlers {
   async initiateAgentCall(params: {
     agent_id: string;
     initial_message: string;
-    custom_variables?: Record<string, any>;
+    custom_variables?: Record<string, unknown>;
     timeout?: number;
   }) {
     try {
@@ -222,7 +246,7 @@ export class ToolHandlers {
         {
           timeout,
           onProgress: (status) => {
-            console.log(`Conversation status: ${status}`);
+            logger.debug(`Conversation status: ${status}`);
           }
         }
       );
@@ -251,7 +275,7 @@ export class ToolHandlers {
         content: [
           {
             type: 'text',
-            text: `Error initiating call: ${error instanceof Error ? error.message : 'Unknown error'}`
+            text: `Error initiating call: ${sanitizeErrorMessage(error)}`
           }
         ],
         isError: true
@@ -278,7 +302,7 @@ export class ToolHandlers {
         content: [
           {
             type: 'text',
-            text: `Error listing phone numbers: ${error instanceof Error ? error.message : 'Unknown error'}`
+            text: `Error listing phone numbers: ${sanitizeErrorMessage(error)}`
           }
         ],
         isError: true
@@ -306,7 +330,7 @@ export class ToolHandlers {
           throw new Error('No phone numbers available. Please add a phone number in your ElevenLabs account.');
         }
         phoneNumberId = phoneNumbers[0].phone_number_id;
-        console.log(`Auto-selected phone number: ${phoneNumbers[0].number} (ID: ${phoneNumberId})`);
+        logger.debug(`Auto-selected phone number: ${phoneNumbers[0].number} (ID: ${phoneNumberId})`);
       }
 
       const response = await this.client.initiateOutboundCall({
@@ -342,7 +366,7 @@ export class ToolHandlers {
         content: [
           {
             type: 'text',
-            text: `Error initiating outbound call: ${error instanceof Error ? error.message : 'Unknown error'}`
+            text: `Error initiating outbound call: ${sanitizeErrorMessage(error)}`
           }
         ],
         isError: true
@@ -392,7 +416,7 @@ export class ToolHandlers {
         content: [
           {
             type: 'text',
-            text: `Error getting call status: ${error instanceof Error ? error.message : 'Unknown error'}`
+            text: `Error getting call status: ${sanitizeErrorMessage(error)}`
           }
         ],
         isError: true
@@ -416,17 +440,6 @@ export class ToolHandlers {
 
       // For completed, failed, or no-answer calls, return available data
       if (isCompleted || isFailed || isNoAnswer) {
-        interface CallTranscriptResponse {
-          conversation_id: string;
-          status: string;
-          duration_seconds?: number;
-          transcript?: any;
-          metadata?: Record<string, any>;
-          call_outcome?: string;
-          message?: string;
-          error?: string;
-        }
-
         const response: CallTranscriptResponse = {
           conversation_id: status.conversation_id,
           status: status.status,
@@ -474,7 +487,7 @@ export class ToolHandlers {
         content: [
           {
             type: 'text',
-            text: `Error getting call transcript: ${error instanceof Error ? error.message : 'Unknown error'}`
+            text: `Error getting call transcript: ${sanitizeErrorMessage(error)}`
           }
         ],
         isError: true
@@ -485,22 +498,31 @@ export class ToolHandlers {
   /**
    * Handle tool calls
    */
-  async handleToolCall(name: string, args: any) {
+  async handleToolCall(name: string, args: Record<string, unknown>) {
     switch (name) {
       case 'list_agents':
         return await this.listAgents();
       case 'get_agent':
-        return await this.getAgent(args);
+        return await this.getAgent(args as { agent_id: string });
       case 'initiate_agent_call':
-        return await this.initiateAgentCall(args);
+        return await this.initiateAgentCall(args as {
+          agent_id: string;
+          initial_message: string;
+          custom_variables?: Record<string, unknown>;
+          timeout?: number;
+        });
       case 'list_phone_numbers':
         return await this.listPhoneNumbers();
       case 'initiate_outbound_call':
-        return await this.initiateOutboundCall(args);
+        return await this.initiateOutboundCall(args as {
+          agent_id: string;
+          to_number: string;
+          agent_phone_number_id?: string;
+        });
       case 'get_call_status':
-        return await this.getCallStatus(args);
+        return await this.getCallStatus(args as { conversation_id: string });
       case 'get_call_transcript':
-        return await this.getCallTranscript(args);
+        return await this.getCallTranscript(args as { conversation_id: string });
       default:
         return {
           content: [
